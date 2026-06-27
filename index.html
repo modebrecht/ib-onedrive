@@ -1,0 +1,894 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Ordner in OneDrive</title>
+  <style>
+    :root {
+      --bg: #f5f5f5;
+      --card: #ffffff;
+      --card-soft: #fafafa;
+      --line: #e5e5e5;
+      --text: #1f1f1f;
+      --muted: #616161;
+      --yellow: #f9c642;
+      --yellow-dark: #d59b00;
+      --blue: #2563eb;
+      --blue-soft: #eef4ff;
+      --selected: #e8f0fb;
+      --shadow: 0 2px 8px rgba(0,0,0,.04);
+      --shadow-strong: 0 10px 24px rgba(0,0,0,.08);
+    }
+
+    body[data-theme="dark"] {
+      --bg: #111418;
+      --card: #1a1f26;
+      --card-soft: #20262e;
+      --line: #303846;
+      --text: #f2f4f8;
+      --muted: #b4bdca;
+      --yellow: #f5c84f;
+      --yellow-dark: #c89200;
+      --blue: #66a1ff;
+      --blue-soft: #23324e;
+      --selected: #22314b;
+      --shadow: 0 2px 12px rgba(0,0,0,.25);
+      --shadow-strong: 0 12px 28px rgba(0,0,0,.35);
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: "Segoe UI", Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: 12px;
+      transition: background .2s ease, color .2s ease;
+    }
+
+    main {
+      max-width: 980px;
+      margin: 0 auto;
+    }
+
+    .topbar {
+      display: flex;
+      justify-content: flex-end;
+      margin-bottom: 10px;
+      position: relative;
+    }
+
+    .gear-btn {
+      width: 42px;
+      height: 42px;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      background: var(--card);
+      color: var(--text);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      box-shadow: var(--shadow);
+      transition: transform .15s ease, background .2s ease, border-color .2s ease;
+    }
+
+    .gear-btn:hover { transform: rotate(18deg); }
+
+    .gear-icon {
+      width: 18px;
+      height: 18px;
+      border: 3px solid currentColor;
+      border-radius: 50%;
+      position: relative;
+      display: inline-block;
+    }
+
+    .gear-icon::before,
+    .gear-icon::after {
+      content: "";
+      position: absolute;
+      inset: -7px;
+      border-radius: 50%;
+      border: 2px dashed currentColor;
+      opacity: .6;
+    }
+
+    .settings-panel {
+      position: absolute;
+      right: 0;
+      top: 50px;
+      width: 260px;
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      box-shadow: var(--shadow-strong);
+      padding: 12px;
+      display: none;
+      z-index: 20;
+    }
+
+    .settings-panel.open { display: block; }
+
+    .settings-title {
+      font-size: 14px;
+      font-weight: 700;
+      margin: 0 0 10px;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: .04em;
+    }
+
+    .settings-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      padding: 10px 0;
+      border-top: 1px solid var(--line);
+    }
+
+    .settings-row:first-of-type { border-top: 0; }
+
+    .settings-label {
+      font-size: 15px;
+      font-weight: 600;
+    }
+
+    .switch {
+      position: relative;
+      width: 50px;
+      height: 28px;
+      display: inline-block;
+    }
+
+    .switch input { display: none; }
+
+    .slider {
+      position: absolute;
+      inset: 0;
+      background: #b8b8b8;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: .2s ease;
+    }
+
+    .slider::before {
+      content: "";
+      position: absolute;
+      width: 22px;
+      height: 22px;
+      left: 3px;
+      top: 3px;
+      border-radius: 50%;
+      background: white;
+      transition: .2s ease;
+      box-shadow: 0 2px 6px rgba(0,0,0,.15);
+    }
+
+    .switch input:checked + .slider {
+      background: var(--blue);
+    }
+
+    .switch input:checked + .slider::before {
+      transform: translateX(22px);
+    }
+
+    .lang-switch {
+      display: inline-flex;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      overflow: hidden;
+      background: var(--card-soft);
+    }
+
+    .lang-btn {
+      border: 0;
+      background: transparent;
+      color: var(--muted);
+      padding: 8px 12px;
+      font: inherit;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .lang-btn.active {
+      background: var(--blue);
+      color: white;
+    }
+
+    h1 {
+      font-size: 28px;
+      font-weight: 600;
+      margin: 0 0 18px;
+    }
+
+    .path {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      color: var(--muted);
+      font-size: 15px;
+      margin-bottom: 14px;
+      flex-wrap: wrap;
+    }
+
+    .path strong {
+      color: var(--text);
+      font-weight: 600;
+    }
+
+    .panel {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      overflow: hidden;
+      box-shadow: var(--shadow);
+    }
+
+    .row {
+      display: grid;
+      grid-template-columns: 44px 1fr 130px;
+      align-items: center;
+      min-height: 52px;
+      padding: 0 18px;
+      border-bottom: 1px solid var(--line);
+      column-gap: 10px;
+    }
+
+    .row:last-child { border-bottom: 0; }
+
+    .header {
+      min-height: 42px;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--muted);
+      background: var(--card-soft);
+    }
+
+    .folder {
+      width: 26px;
+      height: 18px;
+      border-radius: 2px 3px 3px 3px;
+      background: linear-gradient(#ffd96a, var(--yellow));
+      position: relative;
+      box-shadow: inset 0 -1px 0 rgba(0,0,0,.12);
+    }
+
+    .folder::before {
+      content: "";
+      position: absolute;
+      left: 2px;
+      top: -5px;
+      width: 11px;
+      height: 7px;
+      border-radius: 2px 2px 0 0;
+      background: var(--yellow-dark);
+    }
+
+    .name {
+      font-size: 16px;
+      font-weight: 500;
+    }
+
+    .count {
+      color: var(--muted);
+      font-size: 14px;
+      text-align: right;
+    }
+
+    .after {
+      margin-top: 18px;
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 16px;
+      box-shadow: var(--shadow);
+    }
+
+    .after p {
+      margin: 0 0 14px;
+      font-size: 16px;
+      line-height: 1.4;
+    }
+
+    .share-graphic {
+      display: grid;
+      grid-template-columns: 1fr auto 0.8fr auto 1.1fr auto 1.1fr;
+      gap: 12px;
+      align-items: stretch;
+    }
+
+    .step {
+      background: var(--card-soft);
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 14px;
+      min-height: 140px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      text-align: center;
+    }
+
+    .step-number {
+      width: 26px;
+      height: 26px;
+      border-radius: 999px;
+      background: var(--blue-soft);
+      color: var(--blue);
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 10px;
+      font-size: 14px;
+    }
+
+    .step-title {
+      font-size: 15px;
+      font-weight: 600;
+      margin-top: 10px;
+    }
+
+    .step-text {
+      color: var(--muted);
+      font-size: 14px;
+      margin-top: 6px;
+      line-height: 1.35;
+    }
+
+    .arrow {
+      color: var(--muted);
+      font-size: 28px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0 2px;
+    }
+
+    .mini-folder {
+      width: 58px;
+      height: 40px;
+      border-radius: 4px 5px 5px 5px;
+      background: linear-gradient(#ffd96a, var(--yellow));
+      position: relative;
+      box-shadow: inset 0 -2px 0 rgba(0,0,0,.12);
+    }
+
+    .mini-folder::before {
+      content: "";
+      position: absolute;
+      left: 5px;
+      top: -9px;
+      width: 24px;
+      height: 11px;
+      border-radius: 3px 3px 0 0;
+      background: var(--yellow-dark);
+    }
+
+    .onedrive-mini {
+      width: 100%;
+      max-width: 260px;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      overflow: hidden;
+      background: var(--card);
+    }
+
+    .mini-row {
+      display: grid;
+      grid-template-columns: 20px 24px 1fr 20px;
+      gap: 10px;
+      align-items: center;
+      min-height: 46px;
+      padding: 0 10px;
+    }
+
+    .mini-row.selected { background: var(--selected); }
+
+    .mini-check {
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: var(--blue);
+      position: relative;
+    }
+
+    .mini-check::after {
+      content: "";
+      position: absolute;
+      left: 5px;
+      top: 3px;
+      width: 5px;
+      height: 9px;
+      border: solid #fff;
+      border-width: 0 2px 2px 0;
+      transform: rotate(45deg);
+    }
+
+    .mini-folder.small {
+      width: 22px;
+      height: 15px;
+    }
+
+    .mini-folder.small::before {
+      width: 9px;
+      height: 5px;
+      top: -4px;
+      left: 2px;
+    }
+
+    .mini-name {
+      font-size: 14px;
+      text-align: left;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .mini-dots, .dots-big {
+      color: var(--muted);
+      font-weight: 700;
+      letter-spacing: 1px;
+    }
+
+    .dots-big {
+      font-size: 48px;
+      line-height: 1;
+      margin-top: -4px;
+    }
+
+    .menu-card {
+      width: 100%;
+      max-width: 300px;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 6px;
+      background: var(--card);
+      box-shadow: var(--shadow-strong);
+      text-align: left;
+    }
+
+    .menu-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-height: 42px;
+      padding: 0 12px;
+      border-radius: 8px;
+      font-size: 14px;
+      color: var(--text);
+    }
+
+    .menu-item.active { background: rgba(127,127,127,.12); }
+
+    .menu-icon {
+      width: 18px;
+      height: 18px;
+      display: inline-block;
+      position: relative;
+      flex: 0 0 18px;
+    }
+
+    .share-menu-icon::before, .share-menu-icon::after,
+    .link-menu-icon::before, .link-menu-icon::after,
+    .request-menu-icon::before, .request-menu-icon::after {
+      content: "";
+      position: absolute;
+      box-sizing: border-box;
+    }
+
+    .share-menu-icon::before {
+      width: 12px;
+      height: 10px;
+      left: 2px;
+      bottom: 1px;
+      border: 2px solid var(--blue);
+      border-radius: 4px;
+    }
+
+    .share-menu-icon::after {
+      width: 8px;
+      height: 8px;
+      right: 0;
+      top: 0;
+      border: solid var(--blue);
+      border-width: 2px 2px 0 0;
+      transform: rotate(45deg);
+    }
+
+    .link-menu-icon::before {
+      width: 8px;
+      height: 8px;
+      left: 0;
+      top: 4px;
+      border: 2px solid var(--muted);
+      border-radius: 8px;
+    }
+
+    .link-menu-icon::after {
+      width: 8px;
+      height: 8px;
+      right: 0;
+      top: 4px;
+      border: 2px solid var(--muted);
+      border-radius: 8px;
+    }
+
+    .request-menu-icon::before {
+      width: 14px;
+      height: 10px;
+      left: 1px;
+      top: 3px;
+      border: 2px solid var(--muted);
+      border-radius: 3px;
+    }
+
+    .request-menu-icon::after {
+      width: 6px;
+      height: 6px;
+      right: 0;
+      bottom: 0;
+      border: solid var(--muted);
+      border-width: 0 2px 2px 0;
+      transform: rotate(-45deg);
+    }
+
+    .people {
+      display: flex;
+      gap: 16px;
+      align-items: flex-start;
+      justify-content: center;
+      flex-wrap: wrap;
+      width: 100%;
+    }
+
+    .person {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      min-width: 110px;
+    }
+
+    .person-icon {
+      width: 54px;
+      height: 54px;
+      position: relative;
+    }
+
+    .person-icon::before {
+      content: "";
+      position: absolute;
+      top: 0;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: #9aa4b2;
+    }
+
+    .person-icon::after {
+      content: "";
+      position: absolute;
+      bottom: 5px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 34px;
+      height: 24px;
+      border-radius: 18px 18px 10px 10px;
+      background: #c6ccd6;
+    }
+
+    .person-label {
+      font-size: 14px;
+      line-height: 1.25;
+    }
+
+    @media (max-width: 780px) {
+      .share-graphic { grid-template-columns: 1fr; }
+      .arrow {
+        transform: rotate(90deg);
+        min-height: 20px;
+      }
+      .step { min-height: 120px; }
+    }
+
+    @media (max-width: 600px) {
+      body { padding: 10px; }
+      h1 { font-size: 22px; }
+      .row {
+        grid-template-columns: 36px 1fr;
+        padding: 0 12px;
+      }
+      .count { display: none; }
+      .after { padding: 14px; }
+      .after p { font-size: 15px; }
+      .settings-panel {
+        width: min(260px, calc(100vw - 28px));
+      }
+    }
+  </style>
+</head>
+<body data-theme="light">
+  <main>
+    <div class="topbar">
+      <button class="gear-btn" id="gearBtn" aria-label="Einstellungen öffnen">
+        <span class="gear-icon" aria-hidden="true"></span>
+      </button>
+
+      <div class="settings-panel" id="settingsPanel">
+        <p class="settings-title" data-i18n="settings">Einstellungen</p>
+
+        <div class="settings-row">
+          <span class="settings-label" data-i18n="darkmode">Dunkles Design</span>
+          <label class="switch">
+            <input type="checkbox" id="themeToggle" />
+            <span class="slider"></span>
+          </label>
+        </div>
+
+        <div class="settings-row">
+          <span class="settings-label" data-i18n="language">Sprache</span>
+          <div class="lang-switch">
+            <button class="lang-btn active" data-lang="de">DE</button>
+            <button class="lang-btn" data-lang="en">EN</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <h1 data-i18n="title">Erstelle die folgenden Ordner in deinem OneDrive:</h1>
+
+    <div class="path" aria-label="Pfad">
+      <span>OneDrive</span>
+      <span>›</span>
+      <strong data-i18n="boFolder">Berufsorientierung</strong>
+    </div>
+
+    <section class="panel" aria-label="Ordnerliste">
+      <div class="row header">
+        <div></div>
+        <div data-i18n="nameHeader">Name</div>
+        <div class="count" data-i18n="contentHeader">Inhalt</div>
+      </div>
+
+      <div class="row">
+        <div class="folder" aria-hidden="true"></div>
+        <div class="name" data-i18n="folder1">Bestätigungen &amp; Nachweise</div>
+        <div class="count" data-i18n="zeroItems">0 Elemente</div>
+      </div>
+
+      <div class="row">
+        <div class="folder" aria-hidden="true"></div>
+        <div class="name" data-i18n="folder2">Bewerbungen komplett</div>
+        <div class="count" data-i18n="zeroItems">0 Elemente</div>
+      </div>
+
+      <div class="row">
+        <div class="folder" aria-hidden="true"></div>
+        <div class="name" data-i18n="folder3">Lebenslauf</div>
+        <div class="count" data-i18n="zeroItems">0 Elemente</div>
+      </div>
+
+      <div class="row">
+        <div class="folder" aria-hidden="true"></div>
+        <div class="name" data-i18n="folder4">Motivationsschreiben</div>
+        <div class="count" data-i18n="zeroItems">0 Elemente</div>
+      </div>
+
+      <div class="row">
+        <div class="folder" aria-hidden="true"></div>
+        <div class="name" data-i18n="folder5">Resultate Check S2 &amp; S3</div>
+        <div class="count" data-i18n="zeroItems">0 Elemente</div>
+      </div>
+
+      <div class="row">
+        <div class="folder" aria-hidden="true"></div>
+        <div class="name" data-i18n="folder6">Rückmeldungen Betriebe</div>
+        <div class="count" data-i18n="zeroItems">0 Elemente</div>
+      </div>
+
+      <div class="row">
+        <div class="folder" aria-hidden="true"></div>
+        <div class="name" data-i18n="folder7">Titelblätter</div>
+        <div class="count" data-i18n="zeroItems">0 Elemente</div>
+      </div>
+
+      <div class="row">
+        <div class="folder" aria-hidden="true"></div>
+        <div class="name" data-i18n="folder8">Zeugnisse</div>
+        <div class="count" data-i18n="zeroItems">0 Elemente</div>
+      </div>
+    </section>
+
+    <section class="after" aria-label="Ordner teilen">
+      <p><strong data-i18n="afterLabel">Danach:</strong> <span data-i18n="afterText">Teile den Ordner Berufsorientierung mit deinem Klassenlehrer und Informatiklehrer.</span></p>
+
+      <div class="share-graphic" aria-hidden="true">
+        <div class="step">
+          <div class="step-number">1</div>
+          <div class="onedrive-mini">
+            <div class="mini-row selected">
+              <div class="mini-check"></div>
+              <div class="mini-folder small"></div>
+              <div class="mini-name" data-i18n="boFolder">Berufsorientierung</div>
+              <div class="mini-dots">⋯</div>
+            </div>
+          </div>
+          <div class="step-title" data-i18n="step1Title">Ordner auswählen</div>
+          <div class="step-text" data-i18n="step1Text">Ordner markieren</div>
+        </div>
+
+        <div class="arrow">→</div>
+
+        <div class="step">
+          <div class="step-number">2</div>
+          <div class="dots-big">⋯</div>
+          <div class="step-title" data-i18n="step2Title">Drei Punkte</div>
+          <div class="step-text" data-i18n="step2Text">Klicke auf die drei Punkte</div>
+        </div>
+
+        <div class="arrow">→</div>
+
+        <div class="step">
+          <div class="step-number">3</div>
+          <div class="menu-card">
+            <div class="menu-item active">
+              <span class="menu-icon share-menu-icon"></span>
+              <span data-i18n="shareMenu">Teilen</span>
+            </div>
+            <div class="menu-item">
+              <span class="menu-icon link-menu-icon"></span>
+              <span data-i18n="copyLink">Link kopieren</span>
+            </div>
+            <div class="menu-item">
+              <span class="menu-icon request-menu-icon"></span>
+              <span data-i18n="requestFiles">Dateien anfordern</span>
+            </div>
+          </div>
+          <div class="step-title" data-i18n="step3Title">Teilen wählen</div>
+          <div class="step-text" data-i18n="step3Text">Dann auf Teilen klicken</div>
+        </div>
+
+        <div class="arrow">→</div>
+
+        <div class="step">
+          <div class="step-number">4</div>
+          <div class="people">
+            <div class="person">
+              <div class="person-icon"></div>
+              <div class="person-label"><strong data-i18n="classTeacher">Klassenlehrer</strong></div>
+            </div>
+            <div class="person">
+              <div class="person-icon"></div>
+              <div class="person-label"><strong data-i18n="itTeacher">Informatiklehrer</strong></div>
+            </div>
+          </div>
+          <div class="step-title" data-i18n="step4Title">Freigeben</div>
+          <div class="step-text" data-i18n="step4Text">Beide Lehrpersonen hinzufügen</div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const translations = {
+      de: {
+        settings: 'Einstellungen',
+        darkmode: 'Dunkles Design',
+        language: 'Sprache',
+        title: 'Erstelle die folgenden Ordner in deinem OneDrive:',
+        boFolder: 'Berufsorientierung',
+        nameHeader: 'Name',
+        contentHeader: 'Inhalt',
+        zeroItems: '0 Elemente',
+        folder1: 'Bestätigungen & Nachweise',
+        folder2: 'Bewerbungen komplett',
+        folder3: 'Lebenslauf',
+        folder4: 'Motivationsschreiben',
+        folder5: 'Resultate Check S2 & S3',
+        folder6: 'Rückmeldungen Betriebe',
+        folder7: 'Titelblätter',
+        folder8: 'Zeugnisse',
+        afterLabel: 'Danach:',
+        afterText: 'Teile den Ordner Berufsorientierung mit deinem Klassenlehrer und Informatiklehrer.',
+        step1Title: 'Ordner auswählen',
+        step1Text: 'Ordner markieren',
+        step2Title: 'Drei Punkte',
+        step2Text: 'Klicke auf die drei Punkte',
+        shareMenu: 'Teilen',
+        copyLink: 'Link kopieren',
+        requestFiles: 'Dateien anfordern',
+        step3Title: 'Teilen wählen',
+        step3Text: 'Dann auf Teilen klicken',
+        classTeacher: 'Klassenlehrer',
+        itTeacher: 'Informatiklehrer',
+        step4Title: 'Freigeben',
+        step4Text: 'Beide Lehrpersonen hinzufügen'
+      },
+      en: {
+        settings: 'Settings',
+        darkmode: 'Dark mode',
+        language: 'Language',
+        title: 'Create the following folders in your OneDrive:',
+        boFolder: 'Berufsorientierung',
+        nameHeader: 'Name',
+        contentHeader: 'Content',
+        zeroItems: '0 items',
+        folder1: 'Bestätigungen & Nachweise',
+        folder2: 'Bewerbungen komplett',
+        folder3: 'Lebenslauf',
+        folder4: 'Motivationsschreiben',
+        folder5: 'Resultate Check S2 & S3',
+        folder6: 'Rückmeldungen Betriebe',
+        folder7: 'Titelblätter',
+        folder8: 'Zeugnisse',
+        afterLabel: 'After that:',
+        afterText: 'Share the folder Berufsorientierung with your class teacher and computer science teacher.',
+        step1Title: 'Select folder',
+        step1Text: 'Mark the folder',
+        step2Title: 'Three dots',
+        step2Text: 'Click the three dots',
+        shareMenu: 'Share',
+        copyLink: 'Copy link',
+        requestFiles: 'Request files',
+        step3Title: 'Choose Share',
+        step3Text: 'Then click Share',
+        classTeacher: 'Class teacher',
+        itTeacher: 'Computer science teacher',
+        step4Title: 'Share',
+        step4Text: 'Add both teachers'
+      }
+    };
+
+    const gearBtn = document.getElementById('gearBtn');
+    const settingsPanel = document.getElementById('settingsPanel');
+    const themeToggle = document.getElementById('themeToggle');
+    const langButtons = document.querySelectorAll('.lang-btn');
+
+    function setLanguage(lang) {
+      document.documentElement.lang = lang;
+      document.querySelectorAll('[data-i18n]').forEach(el => {
+        const key = el.dataset.i18n;
+        if (translations[lang][key]) el.textContent = translations[lang][key];
+      });
+      langButtons.forEach(btn => btn.classList.toggle('active', btn.dataset.lang === lang));
+      localStorage.setItem('onedrive-lang', lang);
+    }
+
+    function setTheme(theme) {
+      document.body.setAttribute('data-theme', theme);
+      themeToggle.checked = theme === 'dark';
+      localStorage.setItem('onedrive-theme', theme);
+    }
+
+    gearBtn.addEventListener('click', () => {
+      settingsPanel.classList.toggle('open');
+    });
+
+    document.addEventListener('click', (e) => {
+      if (!settingsPanel.contains(e.target) && !gearBtn.contains(e.target)) {
+        settingsPanel.classList.remove('open');
+      }
+    });
+
+    themeToggle.addEventListener('change', () => {
+      setTheme(themeToggle.checked ? 'dark' : 'light');
+    });
+
+    langButtons.forEach(btn => {
+      btn.addEventListener('click', () => setLanguage(btn.dataset.lang));
+    });
+
+    setTheme(localStorage.getItem('onedrive-theme') || 'light');
+    setLanguage(localStorage.getItem('onedrive-lang') || 'de');
+  </script>
+</body>
+</html>
