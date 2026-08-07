@@ -167,9 +167,26 @@
     .font-size-limits {
       display: flex;
       justify-content: space-between;
+      align-items: center;
       margin-top: 3px;
       color: var(--muted);
       font-size: calc(12px * var(--font-scale));
+    }
+
+    .reset-font-btn {
+      background: none;
+      border: none;
+      color: var(--blue);
+      cursor: pointer;
+      font-size: calc(12px * var(--font-scale));
+      padding: 0 8px;
+      text-decoration: none;
+      font-weight: 600;
+      transition: color 0.2s ease;
+    }
+    .reset-font-btn:hover {
+      color: var(--text);
+      text-decoration: underline;
     }
 
     .switch {
@@ -683,7 +700,11 @@
             <output class="font-size-value" id="fontSizeValue" for="fontSizeRange">100%</output>
           </div>
           <input class="font-size-range" id="fontSizeRange" type="range" min="80" max="250" value="100" step="5" />
-          <div class="font-size-limits" aria-hidden="true"><span>80%</span><span>250%</span></div>
+          <div class="font-size-limits">
+            <span aria-hidden="true">80%</span>
+            <button type="button" id="resetFontSizeBtn" class="reset-font-btn" aria-label="Schriftgrösse auf 100% zurücksetzen">Reset</button>
+            <span aria-hidden="true">250%</span>
+          </div>
         </div>
       </div>
     </div>
@@ -945,6 +966,11 @@
     });
 
     fontSizeRange.addEventListener('input', () => setFontSize(fontSizeRange.value));
+
+    const resetFontBtn = document.getElementById('resetFontSizeBtn');
+    if (resetFontBtn) {
+      resetFontBtn.addEventListener('click', () => setFontSize(100));
+    }
 
     setTheme(localStorage.getItem('onedrive-theme') || 'light');
     setLanguage(localStorage.getItem('onedrive-lang') || 'de');
